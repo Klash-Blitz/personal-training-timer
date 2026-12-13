@@ -1,5 +1,5 @@
 /* Increment release and rebuild the HTML for every update. Scope-specific cache avoids touching other sites. */
-const VERSION='0.1.3';
+const VERSION='0.1.4';
 const PREFIX='training-timer:'+self.registration.scope+':';
 const CACHE=PREFIX+VERSION;
 const SHELL=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
