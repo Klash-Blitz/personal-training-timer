@@ -15,9 +15,11 @@ try{
  const ctx=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true,serviceWorkers:'block'});
  const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
  await p.goto(url);await p.waitForFunction(()=>voiceState==='ready');
- const fixture=await p.evaluate(()=>{let f=clone(DEFAULTS);f.app='0.1.6';f.presets=Array.from({length:33},(_,i)=>({...DEFAULTS.presets[0],id:'fixture-'+i,name:'Synthetic '+i,work:60+i,rpe:'8',notes:'Regression fixture'}));f.lastSelected=f.presets[0].id;f.settings.continuousAudio=true;f.settings.sounds.work='arenaBuzzer';f.settings.colors.work='#55ff88';f.settings.warningMode='both';localStorage.setItem(KEY,JSON.stringify(f));return f;});
+ const fixture=await p.evaluate(()=>{let f=clone(DEFAULTS);f.app='0.1.6';f.presets=Array.from({length:33},(_,i)=>({...DEFAULTS.presets[0],id:'fixture-'+i,name:'Synthetic '+i,work:60+i,rpe:'8',notes:'Regression fixture'}));f.lastSelected=f.presets[0].id;delete f.settings.musicFirst;f.settings.continuousAudio=true;f.settings.backgroundAudio=true;f.settings.duck=true;f.settings.sounds.work='arenaBuzzer';f.settings.colors.work='#55ff88';f.settings.warningMode='both';localStorage.setItem(KEY,JSON.stringify(f));return f;});
  await p.reload();await p.waitForFunction(()=>voiceState==='ready');
  assert.equal(await p.evaluate(()=>data.presets.length),33);assert.equal(await p.evaluate(()=>settings.sounds.work),'arenaBuzzer');console.log('PASS persisted 33 synthetic entries and preferences across reload');
+ assert.equal(await p.evaluate(()=>musicFirst()&&!unifiedEnabled()&&!backgroundCues()),true);
+ await p.evaluate(()=>{setCurrent({...current,prepare:0,work:10,rest:3,rounds:2},false);settings.voice=false;});await p.locator('#startBtn').click();await p.waitForFunction(()=>clock.running);assert.equal(await p.evaluate(()=>workoutTrack===null&&audio.player===null&&audio.clips.size===0),true);await p.evaluate(()=>{reset();settings.voice=true;});console.log('PASS music-first starts live timer without media-track creation despite prior experimental preferences');
  await p.evaluate(()=>{setCurrent({...current,prepare:0,work:60,rest:20,rounds:2},false);clock.seek(0);render();});
  assert.equal(await p.locator('#ringFill').getAttribute('stroke-dasharray'),'100 100');
  await p.evaluate(()=>{clock.seek(30000);render()});assert.equal(await p.locator('#ringFill').getAttribute('stroke-dasharray'),'50 100');
@@ -30,7 +32,7 @@ try{
  await p.evaluate(()=>localStorage.setItem(KEY,'{broken'));await p.reload();await p.waitForFunction(()=>storageBlocked);
  assert.equal(await p.evaluate(()=>data.presets.length),33);assert.equal(await p.evaluate(()=>persist()),false);assert.equal(await p.evaluate(()=>localStorage.getItem(KEY)),'{broken');
  await p.evaluate(()=>show('settings'));await p.locator('#recoveryList button').first().click();assert.equal(await p.evaluate(()=>storageBlocked),false);assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem(KEY)).presets.length),33);console.log('PASS corrupted storage protected and restored via UI');
- await p.evaluate(()=>{setCurrent({...current,prepare:3,work:6,rest:3,rounds:2,cooldown:0},false);settings.continuousAudio=true;settings.voice=true;settings.audioProfile='both';settings.warningMode='both';});
+ await p.evaluate(()=>{setCurrent({...current,prepare:3,work:6,rest:3,rounds:2,cooldown:0},false);settings.musicFirst=false;settings.continuousAudio=true;settings.voice=true;settings.audioProfile='both';settings.warningMode='both';});
  await p.waitForFunction(()=>voiceState==='ready');await p.locator('#startBtn').click();
  await p.waitForFunction(()=>audio.clips.size===Object.keys(soundNames).length-1,{},{timeout:30000});if(!await p.evaluate(()=>!!workoutTrack))await p.locator('#startBtn').click();
  await p.waitForFunction(()=>workoutTrack&&!workoutTrack.paused&&workoutTrack.currentTime>.2,{},{timeout:15000});
