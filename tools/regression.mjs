@@ -22,6 +22,22 @@ function run(html){
  const audioTest=new Function('cfg','workout',`const names={prepare:'Prepare',work:'Work',rest:'Rest',cycle:'Cycle rest',cooldown:'Cooldown',complete:'Complete'};const settings=cfg,plan=workout,voiceClips=new Map(),voiceComposed=new Map();const keys=[...Array.from({length:21},(_,i)=>String(i)),...Array.from({length:7},(_,i)=>String(30+i*10)),'hundred','thousand','seconds','second','minute','minutes','prepare','work','rest','round','final round','cycle complete','cycle rest','recovery','cooldown','workout complete','one minute','10 seconds','30 seconds'];for(const k of keys)voiceClips.set(k,new Int16Array(4800).fill(1000));const audio={clips:new Map(Object.values(cfg.sounds).filter(k=>k!=='silent').map(k=>[k,{ms:100,pcm:new Int16Array(2205).fill(1000)}]))};const Blob=class{constructor(parts){this.buffer=parts[0];}};`+cut('function transitionCue(','function phaseCue(')+cut('function numberTokens(','const diagnostics=')+cut('function collectTrackEvents(','function disposeTrack(')+`let events=collectTrackEvents(workout,cfg),blob=makeTrackBlob(events,workout.total);return {events,view:new DataView(blob.buffer),number:numberTokens(86400).join(' '),custom:!!voicePCM('47 seconds'),round:!!voicePCM('Round 12')};`);
  const cfg=JSON.parse(JSON.stringify(d.settings));cfg.audioProfile='both';cfg.voice=true;cfg.phaseVoice=true;cfg.warningMode='both';cfg.sounds.work='arenaBuzzer';cfg.sounds.workEnd='longBuzzer';cfg.sounds.warning='beep';cfg.warnings.work=[30,10,3,2,1,47];
  const m=audioTest(cfg,rounds);ok([60000,61000,62000].every((ms,i)=>m.events.some(e=>e.ms===ms&&e.phrase===String(3-i))),'3/2/1 exact scheduled offsets');ok(m.events.some(e=>e.ms===63000&&e.key==='longBuzzer')&&m.events.some(e=>e.ms===3000&&e.key==='arenaBuzzer'),'Configured start/end effects');ok(m.events.some(e=>e.ms===16000&&e.phrase==='47 seconds')&&m.custom&&m.round&&m.number==='80 6 thousand 4 hundred','Custom numbers and round phrases');ok(m.view.getUint32(24,true)===16000&&m.view.getInt16(44+60000*16*2,true)!==0,'Combined WAV samples');ok(audioTest({...cfg,audioProfile:'off'},rounds).events.length===0,'Silent profile');ok(audioTest({...cfg,audioProfile:'voice'},rounds).events.every(e=>e.phrase),'Voice-only profile');ok(audioTest({...cfg,audioProfile:'sound'},rounds).events.every(e=>e.key),'Effects-only profile');
+ const modeCode=cut('function musicFirst()','function play()');
+ const unlockCode=cut('unlock(){','cancel(){');
+ const musicTest=new Function('settings',modeCode+`
+ let requests=[],type='playback',prepares=0,contexts=0,order=[];
+ const navigator={audioSession:{get type(){return type},set type(v){type=v;requests.push(v);order.push(v)}}};
+ class C{constructor(){contexts++;order.push('context');this.state='running';this.destination={};}createDynamicsCompressor(){return {threshold:{},ratio:{},connect(){}};}}
+ const window={AudioContext:C};
+ const audio={ctx:null,prepareMedia(){prepares++},`+unlockCode+`};
+ audio.unlock();audio.session('playback');audio.session('transient');
+ return {requests,prepares,contexts,order,music:musicFirst(),background:backgroundCues(),unified:unifiedEnabled()};
+ `);
+ const legacy=musicTest({continuousAudio:true,backgroundAudio:true,duck:true});
+ ok(legacy.music&&!legacy.background&&!legacy.unified,'Older preferences default to music-first; background and continuous bypassed');
+ ok(legacy.prepares===0&&legacy.contexts===1&&legacy.requests.join(',')==='ambient'&&legacy.order.join(',')==='ambient,context','Music-first sets ambient before audio context, never prepares media or requests exclusive playback');
+ const experiment=musicTest({musicFirst:false,continuousAudio:true,backgroundAudio:true,duck:true});
+ ok(experiment.prepares===1&&experiment.unified&&experiment.background&&experiment.requests.includes('playback'),'Experimental mode remains explicitly available');
  return checks;
 }
 const checks=run(readFileSync(new URL('../index.html',import.meta.url),'utf8'));
